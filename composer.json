@@ -1,0 +1,52 @@
+{
+    "name": "nosun/edge-tts",
+    "description": "edge-tts is a laravel package that allows you to use Microsoft Edge's online text-to-speech service from within your laravel code",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Nosun",
+            "email": "nosun2008@126.com"
+        }
+    ],
+    "require": {
+        "php": "^8.1",
+        "ext-json": "*",
+        "laravel/framework": "^10.0|^11.0",
+        "textalk/websocket": "^1.6"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^8.0|^9.0",
+        "phpunit/phpunit": "^10.0",
+        "mockery/mockery": "^1.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Nosun\\EdgeTts\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Nosun\\EdgeTts\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Nosun\\EdgeTts\\EdgeTtsServiceProvider"
+            ],
+            "aliases": {
+                "EdgeTts": "Nosun\\EdgeTts\\Facades\\EdgeTts"
+            }
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit",
+        "test-coverage": "vendor/bin/phpunit --coverage-html coverage"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true
+    }
+}
