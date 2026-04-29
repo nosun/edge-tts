@@ -22,3 +22,10 @@ pnpm-lock.yaml
 *.swp
 *.swo
 *~
+
+# 测试文件
+test-article-to-speech.php
+
+# 生成的音频文件
+*.mp3
+article-speech_*.mp3

@@ -14,6 +14,9 @@ edge-tts is a Laravel package that allows you to use Microsoft Edge's online tex
 - 💾 **Flexible Storage**: Save to local file or Laravel Storage
 - 🎮 **Artisan Commands**: Command-line interface for quick usage
 - 🔄 **Streaming Support**: Stream audio data in real-time
+- 📝 **Metadata Support**: Word and sentence boundary metadata for subtitle generation
+- 🔧 **Smart Text Processing**: Automatic text splitting and special character handling
+- 🛡️ **Robust Error Handling**: Detailed exception types and automatic retry mechanisms
 
 ## Requirements
 
@@ -106,18 +109,25 @@ EdgeTts::synthesizeToFile(
 );
 ```
 
-### Streaming Audio
+### Streaming Audio with Metadata
 
 ```php
 use Nosun\EdgeTts\Facades\EdgeTts;
 
-// Stream audio in real-time
-$stream = EdgeTts::stream('This is a long text that will be streamed...');
+// Stream audio in real-time with metadata
+$stream = EdgeTts::stream('This is a long text that will be streamed...', [
+    'boundary' => 'WordBoundary', // or 'SentenceBoundary'
+]);
 
 foreach ($stream as $chunk) {
     if ($chunk['type'] === 'audio') {
         // Process audio chunk
         file_put_contents('output.mp3', $chunk['data'], FILE_APPEND);
+    } elseif ($chunk['type'] === 'WordBoundary' || $chunk['type'] === 'SentenceBoundary') {
+        // Process metadata for subtitle generation
+        echo "Text: {$chunk['text']}\n";
+        echo "Offset: {$chunk['offset']} ticks\n";
+        echo "Duration: {$chunk['duration']} ticks\n";
     }
 }
 ```
@@ -393,12 +403,36 @@ NetworkException: WebSocket connection failed
 - Verify firewall allows WebSocket connections
 - Try increasing the timeout in config
 
+### Authentication Issues
+```
+403 Forbidden / Authentication error
+```
+- This is usually caused by clock skew between your server and Microsoft's servers
+- The package includes automatic clock skew detection and retry
+- If persistent, check your server's system clock
+
 ### Voice Not Found
 ```
 VoiceNotFoundException: Voice not found: unknown-voice
 ```
 - Run `php artisan edge-tts:voices` to see available voices
 - Use the exact `ShortName` value
+
+### No Audio Received
+```
+NoAudioReceivedException: No audio was received
+```
+- Verify your text is not empty
+- Check if the voice supports the language of your text
+- Review network connectivity
+
+### Unexpected Response
+```
+UnexpectedResponseException: Unexpected response from service
+```
+- This indicates the service returned an unexpected format
+- Check if Microsoft has updated their API
+- Ensure you're using the latest version of this package
 
 ### SSL/TLS Issues
 Ensure your PHP installation has proper SSL certificates configured.

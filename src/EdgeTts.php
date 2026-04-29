@@ -17,6 +17,7 @@ class EdgeTts
 {
     protected array $config;
     protected ?VoiceManager $voiceManager = null;
+    protected bool $usingFallbackVoices = false;
 
     public function __construct(array $config)
     {
@@ -118,6 +119,11 @@ class EdgeTts
         return $manager->exists($name);
     }
 
+    public function isUsingFallbackVoices(): bool
+    {
+        return $this->usingFallbackVoices;
+    }
+
     private function mergeOptionsWithDefaults(array $options): array
     {
         $defaults = $this->config['default'] ?? [];
@@ -149,29 +155,151 @@ class EdgeTts
         return $this->voiceManager;
     }
 
-    /**
-     * @throws NetworkException
-     */
     private function fetchVoiceList(): array
     {
         $voicesUrl = $this->config['websocket']['voices_url'] 
             ?? 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list';
 
+        $cacheEnabled = $this->config['cache']['enabled'] ?? true;
+        $cacheTtl = $this->config['cache']['ttl'] ?? 86400;
+        $fallbackEnabled = $this->config['fallback']['enabled'] ?? true;
+
+        $cacheKey = 'edge_tts_voices_list';
+
+        if ($cacheEnabled && function_exists('cache')) {
+            $cached = cache($cacheKey);
+            if ($cached !== null && is_array($cached)) {
+                return $cached;
+            }
+        }
+
         try {
             $response = Http::withHeaders([
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0',
+                'Accept' => 'application/json',
+                'Accept-Language' => 'en-US,en;q=0.9',
             ])->get($voicesUrl);
 
             if (!$response->successful()) {
+                $statusCode = $response->status();
+                $errorMessage = $this->getErrorMessageForStatusCode($statusCode);
                 throw NetworkException::requestFailed(
-                    'Failed to fetch voice list: ' . $response->status()
+                    "API request failed: {$errorMessage} (HTTP {$statusCode})"
                 );
             }
 
-            return $response->json();
+            $voiceData = $response->json();
+
+            if (!is_array($voiceData) || empty($voiceData)) {
+                throw NetworkException::requestFailed(
+                    'API returned empty or invalid voice list'
+                );
+            }
+
+            if ($cacheEnabled && function_exists('cache')) {
+                cache()->put($cacheKey, $voiceData, now()->addSeconds($cacheTtl));
+            }
+
+            return $voiceData;
+        } catch (NetworkException $e) {
+            if ($fallbackEnabled) {
+                $fallbackVoices = $this->loadFallbackVoices();
+                if (!empty($fallbackVoices)) {
+                    $this->usingFallbackVoices = true;
+                    return $fallbackVoices;
+                }
+            }
+            throw $e;
         } catch (\Exception $e) {
+            if ($fallbackEnabled) {
+                $fallbackVoices = $this->loadFallbackVoices();
+                if (!empty($fallbackVoices)) {
+                    $this->usingFallbackVoices = true;
+                    return $fallbackVoices;
+                }
+            }
             throw NetworkException::requestFailed($e->getMessage());
         }
+    }
+
+    private function getErrorMessageForStatusCode(int $statusCode): string
+    {
+        $messages = [
+            400 => 'Bad Request - The request was malformed',
+            401 => 'Unauthorized - Authentication required. The API may have changed or requires additional headers.',
+            403 => 'Forbidden - Access denied. The API may have blocked the request.',
+            404 => 'Not Found - The voices endpoint URL may have changed.',
+            429 => 'Too Many Requests - Rate limit exceeded. Please try again later.',
+            500 => 'Internal Server Error - Microsoft API is experiencing issues.',
+            502 => 'Bad Gateway - Microsoft API is down or unreachable.',
+            503 => 'Service Unavailable - Microsoft API is temporarily unavailable.',
+        ];
+
+        return $messages[$statusCode] ?? "HTTP Error {$statusCode}";
+    }
+
+    private function loadFallbackVoices(): array
+    {
+        $fallbackFile = __DIR__ . '/Resources/voices.php';
+
+        if (file_exists($fallbackFile)) {
+            $voices = include $fallbackFile;
+            if (is_array($voices) && !empty($voices)) {
+                return $voices;
+            }
+        }
+
+        return $this->getBuiltInVoices();
+    }
+
+    private function getBuiltInVoices(): array
+    {
+        return [
+            [
+                'Name' => 'Microsoft Server Speech Text to Speech Voice (zh-CN, XiaoxiaoNeural)',
+                'ShortName' => 'zh-CN-XiaoxiaoNeural',
+                'Gender' => 'Female',
+                'Locale' => 'zh-CN',
+                'LocaleName' => 'Chinese (Mandarin, Simplified)',
+                'VoiceType' => 'Neural',
+                'Status' => 'GA',
+                'StyleList' => [],
+                'SecondaryLocaleList' => [],
+            ],
+            [
+                'Name' => 'Microsoft Server Speech Text to Speech Voice (zh-CN, YunxiNeural)',
+                'ShortName' => 'zh-CN-YunxiNeural',
+                'Gender' => 'Male',
+                'Locale' => 'zh-CN',
+                'LocaleName' => 'Chinese (Mandarin, Simplified)',
+                'VoiceType' => 'Neural',
+                'Status' => 'GA',
+                'StyleList' => [],
+                'SecondaryLocaleList' => [],
+            ],
+            [
+                'Name' => 'Microsoft Server Speech Text to Speech Voice (en-US, JennyNeural)',
+                'ShortName' => 'en-US-JennyNeural',
+                'Gender' => 'Female',
+                'Locale' => 'en-US',
+                'LocaleName' => 'English (United States)',
+                'VoiceType' => 'Neural',
+                'Status' => 'GA',
+                'StyleList' => [],
+                'SecondaryLocaleList' => [],
+            ],
+            [
+                'Name' => 'Microsoft Server Speech Text to Speech Voice (en-US, GuyNeural)',
+                'ShortName' => 'en-US-GuyNeural',
+                'Gender' => 'Male',
+                'Locale' => 'en-US',
+                'LocaleName' => 'English (United States)',
+                'VoiceType' => 'Neural',
+                'Status' => 'GA',
+                'StyleList' => [],
+                'SecondaryLocaleList' => [],
+            ],
+        ];
     }
 
     public function getConfig(string $key = null, mixed $default = null): mixed

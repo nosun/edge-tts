@@ -1,14 +1,12 @@
 <?php
 
-use Nosun\EdgeTts\DTO\SynthesisOptions;
-
 return [
     'default' => [
-        'voice' => SynthesisOptions::DEFAULT_VOICE,
-        'rate' => SynthesisOptions::DEFAULT_RATE,
-        'pitch' => SynthesisOptions::DEFAULT_PITCH,
-        'volume' => SynthesisOptions::DEFAULT_VOLUME,
-        'format' => SynthesisOptions::DEFAULT_FORMAT,
+        'voice' => Nosun\EdgeTts\DTO\SynthesisOptions::DEFAULT_VOICE,
+        'rate' => Nosun\EdgeTts\DTO\SynthesisOptions::DEFAULT_RATE,
+        'pitch' => Nosun\EdgeTts\DTO\SynthesisOptions::DEFAULT_PITCH,
+        'volume' => Nosun\EdgeTts\DTO\SynthesisOptions::DEFAULT_VOLUME,
+        'format' => Nosun\EdgeTts\DTO\SynthesisOptions::DEFAULT_FORMAT,
     ],
 
     'storage' => [
@@ -20,5 +18,14 @@ return [
         'timeout' => 30,
         'wss_url' => 'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud',
         'voices_url' => 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list',
+    ],
+
+    'cache' => [
+        'enabled' => true,
+        'ttl' => 86400,
+    ],
+
+    'fallback' => [
+        'enabled' => true,
     ],
 ];
